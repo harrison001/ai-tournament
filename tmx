@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+
+[ -n "$TMUX" ] && exit 0
+
+# 把 session 内所有 window 的标题固定为 session 名，并阻止前台命令把它改回去
+pin_session_window_titles() {
+  local sess="$1"
+  local win
+  for win in $(tmux list-windows -t "$sess" -F '#{window_id}' 2>/dev/null); do
+    tmux rename-window -t "$win" "$sess" >/dev/null 2>&1
+    tmux set-window-option -t "$win" automatic-rename off >/dev/null 2>&1
+    tmux set-window-option -t "$win" allow-rename off >/dev/null 2>&1
+  done
+}
+
+sessions=$(tmux list-sessions -F "#{session_name}" 2>/dev/null)
+
+if [ -z "$sessions" ]; then
+  tmux new
+  exit
+fi
+
+count=$(echo "$sessions" | wc -l | tr -d ' ')
+if [ "$count" -eq 1 ]; then
+  pin_session_window_titles "$sessions"
+  tmux attach -t "$sessions"
+  exit
+fi
+
+selected=$(echo "$sessions" | fzf --prompt="tmux > ")
+
+if [ -n "$selected" ]; then
+  pin_session_window_titles "$selected"
+  tmux attach -t "$selected"
+fi
